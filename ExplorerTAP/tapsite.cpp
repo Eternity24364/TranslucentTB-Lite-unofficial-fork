@@ -9,16 +9,20 @@ using PFN_INITIALIZE_XAML_DIAGNOSTICS_EX = decltype(&InitializeXamlDiagnosticsEx
 
 winrt::weak_ref<VisualTreeWatcher> TAPSite::s_VisualTreeWatcher;
 
-wil::unique_event_nothrow TAPSite::GetReadyEvent()
+wil::unique_event_nothrow TAPSite::GetReadyEvent(DWORD pid)
 {
 	wil::unique_event_nothrow readyEvent;
-	winrt::check_hresult(readyEvent.create(wil::EventOptions::ManualReset, TAP_READY_EVENT.c_str()));
+	// Scope the ready event per Explorer PID so a dying Explorer instance cannot
+	// leave a stale signaled event that wakes up injection for the newly spawned one.
+	const auto eventName = std::format(L"{}_{}", TAP_READY_EVENT.c_str(), pid);
+	winrt::check_hresult(readyEvent.create(wil::EventOptions::ManualReset, eventName.c_str()));
 	return readyEvent;
 }
 
 DWORD TAPSite::Install(void*)
 {
-	const auto event = GetReadyEvent();
+	const DWORD pid = GetCurrentProcessId();
+	const auto event = GetReadyEvent(pid);
 
 	auto [location, hr] = win32::GetDllLocation(wil::GetModuleInstanceHandle());
 	if (FAILED(hr)) [[unlikely]]
@@ -41,7 +45,6 @@ DWORD TAPSite::Install(void*)
 		return HRESULT_FROM_WIN32(GetLastError());
 	}
 
-	DWORD pid = GetCurrentProcessId();
 	uint8_t attempts = 1;
 	do
 	{
@@ -80,7 +83,7 @@ HRESULT TAPSite::SetSite(IUnknown *pUnkSite) try
 
 	if (site)
 	{
-		s_VisualTreeWatcher = winrt::make_self<VisualTreeWatcher>(site, GetReadyEvent());
+		s_VisualTreeWatcher = winrt::make_self<VisualTreeWatcher>(site, GetReadyEvent(GetCurrentProcessId()));
 	}
 
 	return S_OK;

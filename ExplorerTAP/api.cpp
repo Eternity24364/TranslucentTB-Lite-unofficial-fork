@@ -44,7 +44,7 @@ HRESULT InjectExplorerTAP(HWND window, REFIID riid, LPVOID* ppv) try
 	}
 
 	{
-		const auto event = TAPSite::GetReadyEvent();
+		const auto event = TAPSite::GetReadyEvent(pid);
 
 		// InitializeXamlDiagnosticsEx pins the DLL forever in the target process - so we can discard the hook once it happens
 		// this has the bonus effect that if InitializeXamlDiagnosticsEx fails, the DLL gets unloaded.
@@ -53,6 +53,9 @@ HRESULT InjectExplorerTAP(HWND window, REFIID riid, LPVOID* ppv) try
 		{
 			return HRESULT_FROM_WIN32(GetLastError());
 		}
+
+		// Trigger WH_CALLWNDPROC without waiting for Explorer's UI thread.
+		SendNotifyMessage(window, WM_NULL, 0, 0);
 
 		static constexpr DWORD READY_TIMEOUT =
 #ifdef _DEBUG

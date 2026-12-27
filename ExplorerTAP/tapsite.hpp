@@ -10,7 +10,7 @@
 class TAPSite : public winrt::implements<TAPSite, IObjectWithSite, winrt::non_agile>
 {
 public:
-	static wil::unique_event_nothrow GetReadyEvent();
+	static wil::unique_event_nothrow GetReadyEvent(DWORD pid);
 	static DWORD WINAPI Install(void* parameter);
 
 private:

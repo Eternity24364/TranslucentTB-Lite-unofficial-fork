@@ -218,6 +218,12 @@ LRESULT TaskbarAttributeWorker::MessageHandler(UINT uMsg, WPARAM wParam, LPARAM 
 		ResetState();
 		return 0;
 	}
+	else if (uMsg == WM_TIMER && wParam == TAP_RETRY_TIMER_ID)
+	{
+		CancelTapRetry();
+		ResetState();
+		return 0;
+	}
 	else if (uMsg == m_TaskbarCreatedMessage)
 	{
 		MessagePrint(spdlog::level::debug, L"Main taskbar got created, refreshing...");
@@ -574,6 +580,23 @@ void TaskbarAttributeWorker::UnregisterTaskViewCallbacks() noexcept
 	}
 }
 
+void TaskbarAttributeWorker::ScheduleTapRetry()
+{
+	if (m_TapRetryCount < MAX_TAP_RETRIES)
+	{
+		++m_TapRetryCount;
+		if (!SetTimer(handle(), TAP_RETRY_TIMER_ID, TAP_RETRY_INTERVAL_MS, nullptr))
+		{
+			LastErrorHandle(spdlog::level::warn, L"Failed to schedule Explorer TAP retry timer.");
+		}
+	}
+}
+
+void TaskbarAttributeWorker::CancelTapRetry() noexcept
+{
+	KillTimer(handle(), TAP_RETRY_TIMER_ID);
+}
+
 WINEVENTPROC TaskbarAttributeWorker::CreateThunk(void(CALLBACK TaskbarAttributeWorker:: *proc)(DWORD, HWND, LONG, LONG, DWORD, DWORD))
 {
 	return m_ThunkPage.make_thunk<WINEVENTPROC>(this, proc);
@@ -645,7 +668,7 @@ void TaskbarAttributeWorker::InsertTaskbar(HMONITOR mon, Window window)
 
 BOOL TaskbarAttributeWorker::MonitorEnumProc(HMONITOR hMonitor, HDC, LPRECT lprcMonitor, LPARAM dwData)
 {
-	const auto info = reinterpret_cast<MonitorEnumInfo*>(&dwData);
+	const auto info = reinterpret_cast<MonitorEnumInfo*>(dwData);
 	for (const UINT edge : { ABE_BOTTOM, ABE_TOP, ABE_LEFT, ABE_RIGHT })
 	{
 		APPBARDATA data = { sizeof(data) };
@@ -667,14 +690,9 @@ BOOL TaskbarAttributeWorker::MonitorEnumProc(HMONITOR hMonitor, HDC, LPRECT lprc
 HMONITOR TaskbarAttributeWorker::GetTaskbarMonitor(Window taskbar)
 {
 	MonitorEnumInfo info = { taskbar };
-	if (EnumDisplayMonitors(nullptr, nullptr, MonitorEnumProc, reinterpret_cast<LPARAM>(&info)) && info.monitor)
-	{
-		return info.monitor;
-	}
-	else
-	{
-		return taskbar.monitor();
-	}
+	// The callback stops enumeration once it finds the registered auto-hide monitor.
+	EnumDisplayMonitors(nullptr, nullptr, MonitorEnumProc, reinterpret_cast<LPARAM>(&info));
+	return info.monitor ? info.monitor : taskbar.monitor();
 }
 
 TaskbarType TaskbarAttributeWorker::GetTaskbarType(Window taskbar)
@@ -723,6 +741,7 @@ TaskbarAttributeWorker::TaskbarAttributeWorker(HINSTANCE hInstance, DynamicLoade
 	m_disableAttributeRefreshReply(false),
 	m_ResettingState(false),
 	m_ResetStateReentered(false),
+	m_TapRetryCount(0),
 	m_TaskbarType(TaskbarType::Unknown),
 	m_ThunkPage(member_thunk::allocate_page()),
 	m_PeekUnpeekHook(CreateHook(EVENT_SYSTEM_PEEKSTART, EVENT_SYSTEM_PEEKEND, CreateThunk(&TaskbarAttributeWorker::OnAeroPeekEnterExit))),
@@ -758,6 +777,12 @@ void TaskbarAttributeWorker::ResetState(bool manual)
 	if (!m_ResettingState)
 	{
 		MessagePrint(spdlog::level::debug, L"Resetting worker state");
+
+		CancelTapRetry();
+		if (manual)
+		{
+			m_TapRetryCount = 0;
+		}
 
 		m_ResettingState = true;
 		m_ResetStateReentered = false;
@@ -800,6 +825,11 @@ void TaskbarAttributeWorker::ResetState(bool manual)
 					}
 				}
 
+				if (m_LastExplorerPid != 0 && pid != m_LastExplorerPid)
+				{
+					m_TapRetryCount = 0;
+				}
+
 				m_LastExplorerPid = pid;
 
 				m_TaskbarType = GetTaskbarType(main_taskbar);
@@ -812,10 +842,19 @@ void TaskbarAttributeWorker::ResetState(bool manual)
 						Localization::ShowLocalizedMessageBox(IDS_RESTART_REQUIRED, MB_OK | MB_ICONWARNING | MB_SETFOREGROUND, hinstance()).join();
 						ExitProcess(1);
 					}
+					else if (hr == HRESULT_FROM_WIN32(WAIT_TIMEOUT) || hr == MK_E_UNAVAILABLE)
+					{
+						// Leave the worker alive for a retry timer or later taskbar notification to reset its state.
+						HresultHandle(hr, spdlog::level::warn, L"Explorer XAML Diagnostics is not ready yet. Waiting to retry...");
+						ScheduleTapRetry();
+						return;
+					}
 					else
 					{
 						HresultVerify(hr, spdlog::level::critical, L"Failed to initialize XAML Diagnostics.");
 					}
+
+					m_TapRetryCount = 0;
 
 					HresultVerify(m_TaskbarService->RestoreAllTaskbarsToDefaultWhenProcessDies(GetCurrentProcessId()), spdlog::level::warn, L"Couldn't configure TAP to restore taskbar appearance once " APP_NAME L" dies.");
 
@@ -887,6 +926,7 @@ void TaskbarAttributeWorker::ResetState(bool manual)
 
 TaskbarAttributeWorker::~TaskbarAttributeWorker() noexcept(false)
 {
+	CancelTapRetry();
 	m_disableAttributeRefreshReply = true;
 	UnregisterTaskViewCallbacks();
 	ReturnToStock();

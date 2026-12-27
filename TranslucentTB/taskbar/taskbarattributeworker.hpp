@@ -67,12 +67,17 @@ private:
 	const PFN_SET_WINDOW_COMPOSITION_ATTRIBUTE SetWindowCompositionAttribute;
 	const PFN_SHOULD_SYSTEM_USE_DARK_MODE ShouldSystemUseDarkMode;
 
+	static constexpr UINT_PTR TAP_RETRY_TIMER_ID = 1;
+	static constexpr UINT TAP_RETRY_INTERVAL_MS = 2000;
+	static constexpr uint8_t MAX_TAP_RETRIES = 5;
+
 	// State
 	bool m_TaskViewActive;
 	bool m_PeekActive;
 	bool m_disableAttributeRefreshReply;
 	bool m_ResettingState;
 	bool m_ResetStateReentered;
+	uint8_t m_TapRetryCount;
 	TaskbarType m_TaskbarType;
 	std::unordered_map<HMONITOR, MonitorInfo> m_Taskbars;
 	std::unordered_set<Window> m_NormalTaskbars;
@@ -158,6 +163,8 @@ private:
 	static std::wstring DumpWindow(Window window);
 	void CreateTaskViewManager();
 	void UnregisterTaskViewCallbacks() noexcept;
+	void ScheduleTapRetry();
+	void CancelTapRetry() noexcept;
 	WINEVENTPROC CreateThunk(void (CALLBACK TaskbarAttributeWorker:: *proc)(DWORD, HWND, LONG, LONG, DWORD, DWORD));
 	static wil::unique_hwineventhook CreateHook(DWORD eventMin, DWORD eventMax, WINEVENTPROC proc);
 	void ReturnToStock();
