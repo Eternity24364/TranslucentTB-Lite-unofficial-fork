@@ -25,7 +25,7 @@ build time.
 ## Changes in 1.0.0.2
 
 - Fix taskbar detection on Windows 11 26H2 / Insider builds (26300+) via `XamlRoot().Content()` (upstream `b8716c1`).
-- Fix `0x800401E3 (MK_E_UNAVAILABLE)` fatal error when restarting Windows Explorer by scoping the TAP readiness event per Explorer PID (`TTBTAP_Ready_<pid>`), waking the Explorer UI thread after hooking (upstream `fe1f565`), and treating transient `WAIT_TIMEOUT` / `MK_E_UNAVAILABLE` states non-fatally with bounded automatic retries.
+- Fix `0x800401E3 (MK_E_UNAVAILABLE)` fatal error and slow recovery (~30s) when restarting Windows Explorer: re-probe `VisualDiagConnection1..5` from slot 1 every 250 ms instead of abandoning slot 1 for 30 seconds, scope the TAP readiness event per Explorer PID (`TTBTAP_Ready_<pid>`), wake the Explorer UI thread after hooking (upstream `fe1f565`), and treat transient `WAIT_TIMEOUT` / `MK_E_UNAVAILABLE` states non-fatally with bounded automatic retries.
 - Backport upstream white-square workaround (`e8bbe76`), property-changed callback leak fix (`f1a7aef`), auto-hidden taskbar monitor detection fix (`07ccd37`), and unreachable-code cleanup (`13e8c03`).
 - Prefer Visual Studio installations with Desktop Bridge / MSIX tooling in `scripts/publish.ps1`.
 
@@ -33,8 +33,8 @@ build time.
 
 | File | Size | SHA-256 |
 |---|---|---|
-| `TranslucentTB-Lite-1.0.0.2-portable-x64.zip` | 751 KB | `9b115550600a8d3218827b16dcd89068c42c7c85dade3eea02aad9be23d6ac20` |
-| `TranslucentTB-Lite-1.0.0.2-x64.msix` | 1.37 MB | `bb0b52b0ddafc24afcf2c78074398cf65558439e639d319b284bc892eb2f3eee` |
+| `TranslucentTB-Lite-1.0.0.2-portable-x64.zip` | 751 KB | `3cc5486d5478c1d7df162523fcf2b19c796035d0c3f548cfcd0f1ee1f957b4b6` |
+| `TranslucentTB-Lite-1.0.0.2-x64.msix` | 1.37 MB | `136f4ae84c0a0194238049e1e18c9e24658dc45820f39f11b98d717478eabc80` |
 | `TranslucentTB-Lite.cer` | 776 B | `d931492f6773eade1247d7341acdd2342187f1c0dc00f41c00c6ad63eedc0b57` |
 
 The source archive attached by GitHub is the corresponding source for these binaries.

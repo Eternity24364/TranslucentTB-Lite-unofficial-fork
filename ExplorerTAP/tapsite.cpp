@@ -45,27 +45,32 @@ DWORD TAPSite::Install(void*)
 		return HRESULT_FROM_WIN32(GetLastError());
 	}
 
-	uint8_t attempts = 1;
-	do
+	// Retry from VisualDiagConnection1 on every round so that when Explorer's XAML
+	// diagnostics endpoint is not ready yet on the first attempt (common right after
+	// restarting Explorer), we connect as soon as slot 1 comes up instead of spending
+	// 30 seconds probing unused higher connection numbers. Also probe slots 1..5 per
+	// round in case lower slots are occupied by another diagnostics client.
+	static constexpr uint8_t MAX_ROUNDS = 120; // 120 * 250ms = 30s
+	static constexpr uint8_t MAX_SLOTS = 5;
+	for (uint8_t round = 0; round < MAX_ROUNDS; ++round)
 	{
-		// We need this to exist because XAML Diagnostics can only be initialized once per thread
-		// future calls simply return S_OK without doing anything.
-		std::thread([&hr, ixde, pid, &location, conn = std::format(L"VisualDiagConnection{}", static_cast<int>(attempts))]
+		for (uint8_t slot = 1; slot <= MAX_SLOTS; ++slot)
 		{
-			hr = ixde(conn.c_str(), pid, nullptr, location.c_str(), CLSID_TAPSite, nullptr);
-		}).join();
+			// We need this to exist because XAML Diagnostics can only be initialized once per thread
+			// future calls simply return S_OK without doing anything.
+			std::thread([&hr, ixde, pid, &location, conn = std::format(L"VisualDiagConnection{}", static_cast<int>(slot))]
+			{
+				hr = ixde(conn.c_str(), pid, nullptr, location.c_str(), CLSID_TAPSite, nullptr);
+			}).join();
 
-		if (SUCCEEDED(hr))
-		{
-			return S_OK;
+			if (SUCCEEDED(hr))
+			{
+				return S_OK;
+			}
 		}
-		else
-		{
-			++attempts;
-			Sleep(500);
-		}
-	} while (FAILED(hr) && attempts <= 60);
-	// 60 * 500ms = 30s
+
+		Sleep(250);
+	}
 
 	event.SetEvent();
 	return hr;
