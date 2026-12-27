@@ -28,7 +28,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$version = '1.0.0.1'
+$version = '1.0.0.2'
 $portableFiles = @(
     'TranslucentTB.exe',
     'ExplorerHooks.dll',
@@ -38,21 +38,31 @@ $portableFiles = @(
 
 function Find-MSBuild {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    $candidates = @()
     if (Test-Path $vswhere) {
-        $path = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' 2>$null
-        if ($path) { return $path }
+        $candidates += & $vswhere -products * -requires Microsoft.Component.MSBuild -sort -find 'MSBuild\Current\Bin\MSBuild.exe' 2>$null
     }
 
-    $candidates = @(
+    $candidates += @(
         'D:\Program Files\VisualStudio\MSBuild\Current\Bin\MSBuild.exe',
         'C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe',
         'C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\MSBuild\Current\Bin\MSBuild.exe'
     )
-    foreach ($candidate in $candidates) {
-        if (Test-Path $candidate) { return $candidate }
+
+    $existing = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique
+    foreach ($candidate in $existing) {
+        $dir = Split-Path $candidate -Parent
+        while ($dir -and (Split-Path $dir -Leaf) -ne 'MSBuild') {
+            $dir = Split-Path $dir -Parent
+        }
+        if ($dir -and (Test-Path (Join-Path $dir 'Microsoft\DesktopBridge\Microsoft.DesktopBridge.props'))) {
+            return $candidate
+        }
     }
 
-    throw 'MSBuild.exe not found. Install Visual Studio with the C++ desktop workload.'
+    if ($existing) { return ($existing | Select-Object -First 1) }
+
+    throw 'MSBuild.exe not found. Install Visual Studio with the C++ desktop and UWP packaging workloads.'
 }
 
 function Find-SignTool {

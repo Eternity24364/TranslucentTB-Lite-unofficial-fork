@@ -1,4 +1,4 @@
-# TranslucentTB Lite 1.0.0.1
+# TranslucentTB Lite 1.0.0.2
 
 **Unofficial, stripped-down fork of [TranslucentTB](https://github.com/TranslucentTB/TranslucentTB).**
 Not affiliated with, sponsored by, or endorsed by the upstream project or its authors.
@@ -22,12 +22,19 @@ build time.
 - Supported systems: Windows 10 (classic taskbar) and Windows 11 22621+.
   Windows 11 21H2 (build 22000) is **not** supported.
 
+## Changes in 1.0.0.2
+
+- Fix taskbar detection on Windows 11 26H2 / Insider builds (26300+) via `XamlRoot().Content()` (upstream `b8716c1`).
+- Fix `0x800401E3 (MK_E_UNAVAILABLE)` fatal error when restarting Windows Explorer by scoping the TAP readiness event per Explorer PID (`TTBTAP_Ready_<pid>`), waking the Explorer UI thread after hooking (upstream `fe1f565`), and treating transient `WAIT_TIMEOUT` / `MK_E_UNAVAILABLE` states non-fatally with bounded automatic retries.
+- Backport upstream white-square workaround (`e8bbe76`), property-changed callback leak fix (`f1a7aef`), auto-hidden taskbar monitor detection fix (`07ccd37`), and unreachable-code cleanup (`13e8c03`).
+- Prefer Visual Studio installations with Desktop Bridge / MSIX tooling in `scripts/publish.ps1`.
+
 ## Downloads
 
 | File | Size | SHA-256 |
 |---|---|---|
-| `TranslucentTB-Lite-1.0.0.1-portable-x64.zip` | 770 KB | `f2400c061e733b74d402e349ce7730ec439e735f5c08137092c6298dffc43b26` |
-| `TranslucentTB-Lite-1.0.0.1-x64.msix` | 1.37 MB | `190ff45e47de41501be840588a775fc4f0f8a441de580ff6f4bc185d5e2b4a96` |
+| `TranslucentTB-Lite-1.0.0.2-portable-x64.zip` | 751 KB | `9b115550600a8d3218827b16dcd89068c42c7c85dade3eea02aad9be23d6ac20` |
+| `TranslucentTB-Lite-1.0.0.2-x64.msix` | 1.37 MB | `bb0b52b0ddafc24afcf2c78074398cf65558439e639d319b284bc892eb2f3eee` |
 | `TranslucentTB-Lite.cer` | 776 B | `d931492f6773eade1247d7341acdd2342187f1c0dc00f41c00c6ad63eedc0b57` |
 
 The source archive attached by GitHub is the corresponding source for these binaries.
@@ -36,7 +43,7 @@ The source archive attached by GitHub is the corresponding source for these bina
 
 ### Portable ZIP (recommended, no admin required)
 
-1. Extract `TranslucentTB-Lite-1.0.0.1-portable-x64.zip`.
+1. Extract `TranslucentTB-Lite-1.0.0.2-portable-x64.zip`.
 2. Run `TranslucentTB.exe`. If `MSVCP140.dll` is missing, install the
    Microsoft Visual C++ 2015-2022 Redistributable first.
 3. Right-click the tray icon and choose **Exit** to quit.
@@ -51,8 +58,8 @@ Windows only installs the package after the signing certificate is trusted:
 1. Double-click `TranslucentTB-Lite.cer` -> **Install Certificate**.
 2. Select **Local Machine**, choose **Place all certificates in the following store** and
    select **Trusted Root Certification Authorities** (administrator rights required).
-3. Double-click `TranslucentTB-Lite-1.0.0.1-x64.msix`, or run
-   `Add-AppxPackage .\TranslucentTB-Lite-1.0.0.1-x64.msix`.
+3. Double-click `TranslucentTB-Lite-1.0.0.2-x64.msix`, or run
+   `Add-AppxPackage .\TranslucentTB-Lite-1.0.0.2-x64.msix`.
 
 If double-clicking the `.msix` does nothing, right-click it -> **Open with** -> **App
 Installer**, or use the `Add-AppxPackage` command above.
@@ -73,8 +80,8 @@ yet, so the certificate step is unavoidable for the MSIX.
 ## Verify downloads
 
 ```powershell
-Get-FileHash .\TranslucentTB-Lite-1.0.0.1-portable-x64.zip -Algorithm SHA256
-Get-FileHash .\TranslucentTB-Lite-1.0.0.1-x64.msix -Algorithm SHA256
+Get-FileHash .\TranslucentTB-Lite-1.0.0.2-portable-x64.zip -Algorithm SHA256
+Get-FileHash .\TranslucentTB-Lite-1.0.0.2-x64.msix -Algorithm SHA256
 ```
 
 Compare the hashes with the table above and with `SHA256SUMS.txt`.
